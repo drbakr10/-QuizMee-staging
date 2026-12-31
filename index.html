@@ -4189,7 +4189,7 @@
         return '<link rel="stylesheet" href="' + link.href.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '">';
       }).join('');
       var styles = Array.from(document.querySelectorAll('style')).map(function(style) {
-        return '<style>' + style.textContent.replace(/<\\/style/gi, '<\\/style') + '</style>';
+        return '<style>' + style.textContent + '</style>';
       }).join('');
       var content = printable.innerHTML;
 

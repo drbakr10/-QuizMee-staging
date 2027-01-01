@@ -137,7 +137,7 @@
       if(!made.length)throw new Error('INVALID_CARDS');
       const old=records.filter(x=>x.type==='card'&&x.title===title);
       for(const c of old)await remove(c.id);for(const c of made)await put(c);
-      await refresh();selectTab('cards');toast('أنشأ AI عدد '+made.length+' بطاقة من المحاضرة.');
+      await refresh();selectTab('cards');toast('أنشأ AI عدد '+made.length+' بطاقة من المحاضرة.'+(source.length>18000?' اعتمد على أول 18 ألف حرف.':''));
     }catch(e){toast(e.message==='RATE_LIMITED'?'وصلت لحد الاستخدام المؤقت. انتظر ثم أعد المحاولة.':'تعذر إنشاء البطاقات بالذكاء الاصطناعي. لم يتم استبدال البطاقات القديمة.');}
     finally{btn.disabled=false;btn.textContent='إنشاء بطاقات بالـAI';}
   }
@@ -175,7 +175,7 @@
       const data=parseAIJson(raw),branches=Array.isArray(data.branches)?data.branches:[];
       if(!branches.length)throw new Error('INVALID_MAP');
       $('qmMindmapResult').innerHTML='<div class="qm-map-root">'+esc(data.central||title)+'</div><div class="qm-map-branches">'+branches.slice(0,12).map(x=>'<article class="qm-map-branch"><b>'+esc(x.title||'محور')+'</b><small>'+esc(x.summary||'')+'</small>'+(Array.isArray(x.children)&&x.children.length?'<ul>'+x.children.slice(0,8).map(y=>'<li>'+esc(y)+'</li>').join('')+'</ul>':'')+'</article>').join('')+'</div><p class="qm-disclaimer">تم إنشاء الخريطة بالذكاء الاصطناعي اعتمادًا على نص المحاضرة؛ راجع التفاصيل قبل الاعتماد عليها.</p>';
-      $('qmMindmapWrap').hidden=false;toast('تم إنشاء الخريطة الذهنية بالذكاء الاصطناعي.');
+      $('qmMindmapWrap').hidden=false;toast('تم إنشاء الخريطة الذهنية بالذكاء الاصطناعي.'+(source.length>22000?' اعتمدت على أول 22 ألف حرف.':''));
     }catch(e){toast(e.message==='RATE_LIMITED'?'وصلت لحد الاستخدام المؤقت. انتظر ثم أعد المحاولة.':'تعذر إنشاء الخريطة بالذكاء الاصطناعي.');}
     finally{btn.disabled=false;btn.textContent='إنشاء الخريطة بالـAI';}
   }

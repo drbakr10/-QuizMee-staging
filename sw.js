@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quizme-offline-v65';
+const CACHE_NAME = 'quizme-offline-v66';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -48,7 +48,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.includes('/api/') || url.hostname.includes('workers.dev')) return;
 
-  const isNavigation = request.mode === 'navigate' || /\\.html?$/.test(url.pathname) || url.pathname.endsWith('/');
+  const isNavigation = request.mode === 'navigate' || /\.html?$/.test(url.pathname) || url.pathname.endsWith('/');
   if (isNavigation) {
     event.respondWith((async () => {
       try {

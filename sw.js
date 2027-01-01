@@ -1,9 +1,10 @@
-const CACHE_NAME = 'quizme-offline-v64';
+const CACHE_NAME = 'quizme-offline-v65';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon.png',
+  './icon-192.png',
   './splash-exam.png',
   './themes.html',
   './style.css',
@@ -26,7 +27,7 @@ self.addEventListener('install', (event) => {
     const cache = await caches.open(CACHE_NAME);
     await Promise.all(CORE_ASSETS.map(async (asset) => {
       try { await cache.add(new Request(asset, { cache: 'reload' })); }
-      catch (error) { /* A single optional asset must not block installation. */ }
+      catch (error) { /* Optional assets must not block installation. */ }
     }));
     await self.skipWaiting();
   })());
@@ -47,7 +48,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.includes('/api/') || url.hostname.includes('workers.dev')) return;
 
-  const isNavigation = request.mode === 'navigate' || /\.html?$/.test(url.pathname) || url.pathname.endsWith('/');
+  const isNavigation = request.mode === 'navigate' || /\\.html?$/.test(url.pathname) || url.pathname.endsWith('/');
   if (isNavigation) {
     event.respondWith((async () => {
       try {

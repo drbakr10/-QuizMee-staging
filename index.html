@@ -532,7 +532,7 @@
       z-index: 10400 !important;
     }
     .drawer-backdrop.open { pointer-events: auto !important; }
-    .side-drawer { z-index: 10500 !important; }
+    .side-drawer { z-index: 12002 !important; }
     .sticky-top-toolbar {
       z-index: 11000 !important;
       pointer-events: auto !important;
@@ -4558,16 +4558,31 @@
     function openSideDrawer() {
       var drawer = document.getElementById('sideDrawer');
       var backdrop = document.getElementById('drawerBackdrop');
-      if (drawer) { drawer.classList.add('open'); drawer.setAttribute('aria-hidden', 'false'); }
+      if (!drawer) return;
+      drawer.classList.add('open');
+      drawer.setAttribute('aria-hidden', 'false');
+      drawer.removeAttribute('inert');
       if (backdrop) backdrop.classList.add('open');
+      document.documentElement.classList.add('drawer-open');
+      document.body.classList.add('drawer-open');
     }
 
     function closeSideDrawer() {
       var drawer = document.getElementById('sideDrawer');
       var backdrop = document.getElementById('drawerBackdrop');
-      if (drawer) { drawer.classList.remove('open'); drawer.setAttribute('aria-hidden', 'true'); }
+      if (drawer) {
+        drawer.classList.remove('open');
+        drawer.setAttribute('aria-hidden', 'true');
+      }
       if (backdrop) backdrop.classList.remove('open');
+      document.documentElement.classList.remove('drawer-open');
+      document.body.classList.remove('drawer-open');
     }
+
+    // Expose drawer controls explicitly for inline and touch-triggered actions.
+    window.openSideDrawer = openSideDrawer;
+    window.closeSideDrawer = closeSideDrawer;
+    document.getElementById('openDrawerBtn')?.addEventListener('click', openSideDrawer);
 
     async function clearAppCacheOnly() {
       if (!confirm(t('clearCacheConfirm'))) return;

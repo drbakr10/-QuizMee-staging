@@ -4218,8 +4218,7 @@
         'a{color:inherit!important;text-decoration:none!important}' +
         '@media screen{body{background:#e5e7eb!important;padding:16px!important}.print-sheet{background:#fff;max-width:210mm;margin:0 auto;padding:14mm;box-shadow:0 2px 16px #0002}}' +
         '@media print{.print-sheet{padding:0!important;box-shadow:none!important}}' +
-        '</style></head><body><main id="printableSummaryArea" class="print-sheet">' + content + '</main><link rel="stylesheet" href="./study-hub.css?v=1"><script src="./study-hub.js?v=1"></script>
-</body></html>');
+        '</style></head><body><main id="printableSummaryArea" class="print-sheet">' + content + '</main></body></html>');
       doc.close();
 
       var doPrint = function() {
@@ -5034,5 +5033,6 @@
   new MutationObserver(sync).observe(d,{attributes:true}); wide.addEventListener('change',function(){ window.closeSideDrawer(); sync(); }); sync();
 })();
 </script>
+<link rel="stylesheet" href="./study-hub.css?v=2"><script defer src="./study-hub.js?v=2"></script>
 </body>
 </html>

@@ -521,15 +521,25 @@
     }
     html[dir="rtl"] .side-drawer { right: 0 !important; left: auto !important; transform: translate3d(105%,0,0) !important; }
     html[dir="ltr"] .side-drawer { left: 0 !important; right: auto !important; transform: translate3d(-105%,0,0) !important; }
-    .side-drawer.open {
+    /* Match the direction selectors' specificity so the open state wins in RTL and LTR. */
+    html[dir="rtl"] .side-drawer.open {
+      right: 0 !important;
+      left: auto !important;
       visibility: visible !important;
       pointer-events: auto !important;
       transform: translate3d(0,0,0) !important;
     }
-    /* Keep the top toolbar clickable even when drawer state becomes stale. */
+    html[dir="ltr"] .side-drawer.open {
+      left: 0 !important;
+      right: auto !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+      transform: translate3d(0,0,0) !important;
+    }
+    /* Keep the drawer above its backdrop; the backdrop stays below the toolbar. */
     .drawer-backdrop {
       pointer-events: none !important;
-      z-index: 10400 !important;
+      z-index: 12001 !important;
     }
     .drawer-backdrop.open { pointer-events: auto !important; }
     .side-drawer { z-index: 12002 !important; }

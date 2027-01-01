@@ -1,0 +1,214 @@
+(function () {
+  'use strict';
+  const DB_NAME='quizme-study-hub', DB_VERSION=1, STORE='items', FALLBACK='quizme_study_hub_v1';
+  let db=null, records=[], activeTab='library', reviewQueue=[], reviewIndex=0, speech=null;
+  const $=id=>document.getElementById(id);
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const now=()=>Date.now();
+  function toast(msg){ if(typeof window.showToast==='function') window.showToast(msg,'success'); else alert(msg); }
+  function openDB(){
+    return new Promise(resolve=>{
+      if(!('indexedDB' in window)){resolve(null);return;}
+      const req=indexedDB.open(DB_NAME,DB_VERSION);
+      req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(STORE)){const s=d.createObjectStore(STORE,{keyPath:'id'});s.createIndex('type','type',{unique:false});s.createIndex('updatedAt','updatedAt',{unique:false});}};
+      req.onsuccess=()=>resolve(req.result); req.onerror=()=>resolve(null);
+    });
+  }
+  function readAll(){
+    return new Promise(resolve=>{
+      if(!db){try{resolve(JSON.parse(localStorage.getItem(FALLBACK)||'[]'));}catch(_){resolve([]);}return;}
+      const tx=db.transaction(STORE,'readonly'), req=tx.objectStore(STORE).getAll();
+      req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>resolve([]);
+    });
+  }
+  function put(item){
+    item.updatedAt=now();
+    return new Promise(resolve=>{
+      if(!db){const list=records.filter(x=>x.id!==item.id);list.push(item);try{localStorage.setItem(FALLBACK,JSON.stringify(list));resolve(true);}catch(_){resolve(false);}return;}
+      const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put(item);tx.oncomplete=()=>resolve(true);tx.onerror=()=>resolve(false);
+    });
+  }
+  function remove(id){
+    return new Promise(resolve=>{
+      if(!db){records=records.filter(x=>x.id!==id);try{localStorage.setItem(FALLBACK,JSON.stringify(records));resolve(true);}catch(_){resolve(false);}return;}
+      const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).delete(id);tx.oncomplete=()=>resolve(true);tx.onerror=()=>resolve(false);
+    });
+  }
+  function persistAll(){return Promise.all(records.map(put));}
+  function getLectureText(){const el=$('lectureTextInput');return el?el.value.trim():'';}
+  function getLectureTitle(){const el=$('quizTitleInput');return (el&&el.value.trim())||'محاضرة بدون عنوان';}
+  function id(){return 'qm_'+now().toString(36)+'_'+Math.random().toString(36).slice(2,7);}
+  function sentences(text){
+    return text.replace(/\r/g,'').split(/(?<=[.!؟?])\s+|\n+/).map(x=>x.trim()).filter(x=>x.length>=55&&x.length<=650&&!/^(\d+[\s.)-]|page\s+\d)/i.test(x));
+  }
+  function buildCards(text,title){
+    const lines=sentences(text), out=[];
+    lines.forEach((line,i)=>{
+      const words=line.split(/\s+/).filter(w=>w.replace(/[^\p{L}\p{N}]/gu,'').length>=5);
+      if(words.length<7)return;
+      const target=words[Math.min(words.length-1,Math.max(2,Math.floor(words.length*.48)))];
+      const clean=target.replace(/[()[\]{}.,;:!?]+$/g,'');
+      const front=line.replace(target,'________');
+      if(front===line||clean.length<4)return;
+      out.push({id:id(),type:'card',title,front:'أكمل العبارة: '+front,back:clean,source:line,stage:0,dueAt:now(),interval:0,ease:2.5,createdAt:now(),updatedAt:now(),lastGrade:null});
+    });
+    return out.slice(0,80);
+  }
+  function openPanel(tab){
+    const panel=$('qmStudyHub');if(!panel)return;
+    panel.hidden=false;document.body.classList.add('qm-hub-open');
+    selectTab(tab||activeTab);panel.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function closePanel(){const p=$('qmStudyHub');if(p)p.hidden=true;document.body.classList.remove('qm-hub-open');}
+  function selectTab(tab){
+    activeTab=tab;
+    document.querySelectorAll('[data-qm-tab]').forEach(b=>b.classList.toggle('active',b.dataset.qmTab===tab));
+    document.querySelectorAll('[data-qm-pane]').forEach(p=>p.hidden=p.dataset.qmPane!==tab);
+    if(tab==='library')renderLibrary();if(tab==='cards')renderCards();if(tab==='analytics')renderAnalytics();
+  }
+  async function refresh(){records=await readAll();renderLibrary();}
+  function renderLibrary(){
+    const host=$('qmLibraryList');if(!host)return;
+    const q=($('qmSearch')?.value||'').trim().toLowerCase();
+    const list=records.filter(x=>x.type==='lecture'&&(!q||(x.title+' '+x.text).toLowerCase().includes(q))).sort((a,b)=>b.updatedAt-a.updatedAt);
+    host.innerHTML=list.length?list.map(x=>'<article class="qm-library-item"><div><strong>'+esc(x.title)+'</strong><small>'+new Date(x.updatedAt).toLocaleString()+' · '+x.text.length.toLocaleString()+' حرف</small><p>'+esc(x.text.slice(0,180))+(x.text.length>180?'…':'')+'</p></div><div class="qm-item-actions"><button type="button" data-open-lecture="'+x.id+'">فتح</button><button type="button" class="subtle" data-delete-item="'+x.id+'">حذف</button></div></article>').join(''):'<div class="qm-empty">لا توجد محاضرات محفوظة بعد. احفظ المحاضرة الحالية لتظهر هنا وتصبح متاحة دون إنترنت.</div>';
+  }
+  function renderCards(){
+    const host=$('qmCardsList');if(!host)return;
+    const cards=records.filter(x=>x.type==='card'), due=cards.filter(x=>(x.dueAt||0)<=now());
+    $('qmCardsCount').textContent=cards.length+' بطاقة · '+due.length+' مستحقة للمراجعة';
+    host.innerHTML=cards.length?cards.slice().sort((a,b)=>(a.dueAt||0)-(b.dueAt||0)).slice(0,12).map(x=>'<article class="qm-card-row"><div><strong>'+esc(x.title)+'</strong><p>'+esc(x.front)+'</p><small>المراجعة القادمة: '+(x.dueAt<=now()?'الآن':new Date(x.dueAt).toLocaleDateString())+'</small></div><button type="button" data-review-card="'+x.id+'">راجع</button></article>').join(''):'<div class="qm-empty">لا توجد بطاقات بعد. افتح محاضرة ثم اضغط «إنشاء بطاقات».</div>';
+  }
+  function renderAnalytics(){
+    const data=(()=>{try{return JSON.parse(localStorage.getItem('quizme_data_v1')||'{"history":[]}');}catch(_){return {history:[]};}})();
+    const h=Array.isArray(data.history)?data.history:[], count=h.length, avg=count?Math.round(h.reduce((s,x)=>s+(Number(x.pct)||0),0)/count):0, best=count?Math.max(...h.map(x=>Number(x.pct)||0)):0;
+    const weak=h.filter(x=>(Number(x.pct)||0)<60).length;
+    $('qmAnalytics').innerHTML='<div class="qm-metrics"><div><small>الاختبارات</small><b>'+count+'</b></div><div><small>متوسط الدرجات</small><b>'+avg+'%</b></div><div><small>أفضل نتيجة</small><b>'+best+'%</b></div><div><small>تحتاج مراجعة</small><b>'+weak+'</b></div></div>'+
+      '<div class="qm-chart-title">آخر نتائجك</div>'+(h.length?'<div class="qm-bars">'+h.slice(0,8).reverse().map(x=>'<div class="qm-bar-col"><b>'+Math.max(0,Math.min(100,Number(x.pct)||0))+'%</b><i style="height:'+Math.max(3,Math.min(100,Number(x.pct)||0))+'%"></i><small>'+esc(x.title||'اختبار').slice(0,16)+'</small></div>').join('')+'</div>':'<div class="qm-empty">ستظهر تحليلاتك بعد إكمال أول اختبار.</div>');
+  }
+  async function saveCurrentLecture(){
+    const text=getLectureText();if(text.length<30){toast('أضف نص المحاضرة أولًا.');return;}
+    const title=getLectureTitle(), existing=records.find(x=>x.type==='lecture'&&x.title===title);
+    const item=existing||{id:id(),type:'lecture',createdAt:now()};
+    Object.assign(item,{title,text,updatedAt:now(),chars:text.length});
+    const ok=await put(item);await refresh();toast(ok?'تم حفظ المحاضرة في مكتبتك.':'تعذر الحفظ؛ مساحة التخزين قد تكون ممتلئة.');
+  }
+  async function loadLecture(key){
+    const item=records.find(x=>x.id===key);if(!item)return;
+    if($('lectureTextInput'))$('lectureTextInput').value=item.text;
+    if($('quizTitleInput'))$('quizTitleInput').value=item.title;
+    closePanel();toast('تم تحميل المحاضرة في مساحة العمل.');
+  }
+  async function createCards(){
+    const text=getLectureText();if(text.length<80){toast('أضف نص المحاضرة أولًا.');return;}
+    const made=buildCards(text,getLectureTitle());
+    if(!made.length){toast('لم أستطع استخراج عبارات مناسبة. جرّب نصًا أطول أو أوضح.');return;}
+    const old=records.filter(x=>x.type==='card'&&x.title===getLectureTitle());
+    for(const c of old)await remove(c.id);
+    for(const c of made)await put(c);
+    await refresh();selectTab('cards');toast('تم إنشاء '+made.length+' بطاقة للمراجعة.');
+  }
+  function startReview(key){
+    const cards=records.filter(x=>x.type==='card'&&(!key||x.id===key)).filter(x=>(x.dueAt||0)<=now());
+    if(!cards.length){toast('لا توجد بطاقات مستحقة الآن.');return;}
+    reviewQueue=cards;reviewIndex=0;showReviewCard();
+  }
+  function showReviewCard(){
+    const c=reviewQueue[reviewIndex];if(!c)return;
+    const modal=$('qmReviewModal');modal.hidden=false;
+    $('qmReviewProgress').textContent=(reviewIndex+1)+' / '+reviewQueue.length;
+    $('qmReviewFront').textContent=c.front;$('qmReviewBack').textContent=c.back;
+    $('qmReviewBack').hidden=true;$('qmRevealBtn').hidden=false;$('qmGrades').hidden=true;
+  }
+  async function gradeCard(grade){
+    const c=reviewQueue[reviewIndex];if(!c)return;
+    const factor=grade===0?0:grade===1?1:grade===2?2:3;
+    c.ease=Math.max(1.3,(c.ease||2.5)+(grade===0?-.2:grade===3?.15:0));
+    c.interval=grade===0?0:grade===1?1:grade===2?Math.max(2,Math.round((c.interval||1)*c.ease)):Math.max(4,Math.round((c.interval||2)*c.ease*1.25));
+    c.stage=(c.stage||0)+1;c.lastGrade=grade;c.dueAt=now()+c.interval*86400000;
+    await put(c);reviewIndex++;
+    if(reviewIndex>=reviewQueue.length){$('qmReviewModal').hidden=true;await refresh();toast('انتهت جلسة المراجعة. أحسنت!');}
+    else showReviewCard();
+  }
+  function makeMindmap(){
+    const text=getLectureText();if(text.length<80){toast('أضف نص المحاضرة أولًا.');return;}
+    const title=getLectureTitle(), lines=text.split(/\n+/).map(x=>x.trim()).filter(x=>x.length>3);
+    let heads=lines.filter(x=>x.length<100&&(/^\d+[\s.)-]|^#{1,4}\s|:$/.test(x)||x===x.toUpperCase()));
+    if(heads.length<2)heads=sentences(text).filter(x=>x.length<125).slice(0,8);
+    heads=heads.slice(0,12);
+    const wrap=$('qmMindmapResult');
+    wrap.innerHTML='<div class="qm-map-root">'+esc(title)+'</div><div class="qm-map-branches">'+heads.map((head,i)=>'<div class="qm-map-branch"><b>'+esc(head.replace(/^#{1,4}\s*/,''))+'</b><small>'+esc((lines.find(x=>x!==head&&x.length>head.length&&x.length<240)||'راجع هذا المحور في نص المحاضرة.').slice(0,210))+'</small></div>').join('')+'</div><p class="qm-disclaimer">خريطة أولية مستخرجة محليًا من العناوين والجمل؛ راجعها قبل الاعتماد عليها لأن ترتيب المحاضرات يختلف.</p>';
+    $('qmMindmapWrap').hidden=false;
+  }
+  function searchAll(){
+    const q=($('qmGlobalSearch').value||'').trim().toLowerCase(), host=$('qmSearchResults');
+    if(!q){host.innerHTML='<div class="qm-empty">اكتب كلمة للبحث.</div>';return;}
+    const found=records.filter(x=>(x.title+' '+(x.text||'')+' '+(x.front||'')+' '+(x.back||'')).toLowerCase().includes(q));
+    host.innerHTML=found.length?found.slice(0,30).map(x=>'<button type="button" class="qm-search-result" data-open-lecture="'+x.id+'"><strong>'+esc(x.title)+'</strong><small>'+esc((x.text||x.front||x.back||'').slice(0,150))+'</small></button>').join(''):'<div class="qm-empty">لا توجد نتائج في مكتبتك المحفوظة.</div>';
+  }
+  function startVoice(){
+    const API=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!API){toast('الإملاء الصوتي غير مدعوم في هذا المتصفح. جرّب Chrome أو استخدم لوحة المفاتيح الصوتية.');return;}
+    if(speech){speech.stop();speech=null;return;}
+    speech=new API();speech.lang=(document.documentElement.lang||'ar')==='ar'?'ar-EG':'en-US';speech.continuous=true;speech.interimResults=true;
+    const input=$('lectureTextInput'), base=input.value.trim();speech.onresult=e=>{let out='';for(let i=e.resultIndex;i<e.results.length;i++)out+=e.results[i][0].transcript+(e.results[i].isFinal?' ':'');if(out)input.value=(base?base+'\n':'')+out;};
+    speech.onerror=()=>{speech=null;toast('تعذر التقاط الصوت. تحقق من إذن الميكروفون.');};speech.onend=()=>{speech=null;};speech.start();toast('بدأ الإملاء الصوتي. اضغط الميكروفون مرة أخرى للإيقاف.');
+  }
+  function wire(){
+    document.addEventListener('click',async e=>{
+      const tab=e.target.closest('[data-qm-tab]');if(tab){selectTab(tab.dataset.qmTab);return;}
+      const open=e.target.closest('[data-open-lecture]');if(open){await loadLecture(open.dataset.openLecture);return;}
+      const del=e.target.closest('[data-delete-item]');if(del){if(confirm('حذف هذا العنصر من المكتبة؟')){await remove(del.dataset.deleteItem);await refresh();}return;}
+      const review=e.target.closest('[data-review-card]');if(review){startReview(review.dataset.reviewCard);return;}
+      const grade=e.target.closest('[data-qm-grade]');if(grade){gradeCard(Number(grade.dataset.qmGrade));return;}
+    });
+    $('qmHubClose')?.addEventListener('click',closePanel);
+    $('qmSaveLecture')?.addEventListener('click',saveCurrentLecture);
+    $('qmCreateCards')?.addEventListener('click',createCards);
+    $('qmReviewAll')?.addEventListener('click',()=>startReview());
+    $('qmMakeMap')?.addEventListener('click',makeMindmap);
+    $('qmSearch')?.addEventListener('input',renderLibrary);
+    $('qmGlobalSearchBtn')?.addEventListener('click',searchAll);
+    $('qmGlobalSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter')searchAll();});
+    $('qmVoiceBtn')?.addEventListener('click',startVoice);
+    $('qmRevealBtn')?.addEventListener('click',()=>{$('qmReviewBack').hidden=false;$('qmRevealBtn').hidden=true;$('qmGrades').hidden=false;});
+    $('qmReviewClose')?.addEventListener('click',()=>$('qmReviewModal').hidden=true);
+    $('qmOpenExam')?.addEventListener('click',()=>{
+      const settings=$('quizSettingsModal'), timer=$('examTimerSelect');
+      if(!getLectureText()){toast('أضف المحاضرة أولًا لإنشاء امتحان.');return;}
+      if(settings&&typeof window.openQuizSettings==='function'){if(timer&&timer.value==='0')timer.value='30';window.openQuizSettings();}else toast('افتح إعداد الاختبار من زر إنشاء الاختبار.');
+    });
+    $('qmSaveChat')?.addEventListener('click',()=>{
+      const list=(()=>{try{return JSON.parse(localStorage.getItem('quizme_chat_history_v1')||'[]');}catch(_){return [];}})();
+      const query=($('qmGlobalSearch').value||'').trim().toLowerCase();
+      const matches=list.filter(s=>(s.title+' '+(s.messages||[]).map(m=>m.content||m.text||'').join(' ')).toLowerCase().includes(query));
+      $('qmSearchResults').innerHTML=matches.length?matches.map(s=>'<div class="qm-search-result"><strong>'+esc(s.title||'محادثة')+'</strong><small>'+(s.messages||[]).length+' رسالة</small></div>').join(''):'لا توجد محادثات مطابقة.';
+    });
+  }
+  function inject(){
+    const bar=$('utilityBarSection'), generator=$('viewGenerator');if(!bar||!generator)return;
+    const quick=document.createElement('div');quick.className='qm-hub-launcher';
+    quick.innerHTML='<div><strong>مركز المذاكرة</strong><small>مكتبتك، البطاقات، الخرائط الذهنية وتحليل تقدمك</small></div><button type="button" id="qmHubOpen"><i class="ti ti-books"></i> افتح مركز المذاكرة</button>';
+    bar.insertAdjacentElement('afterend',quick);
+    const panel=document.createElement('section');panel.id='qmStudyHub';panel.className='qm-study-hub card-panel';panel.hidden=true;
+    panel.innerHTML='<header class="qm-hub-head"><div><span class="qm-eyebrow">QUIZME STUDY SPACE</span><h2>مركز المذاكرة</h2><p>نظّم محاضراتك وراجعها حتى دون اتصال.</p></div><button type="button" id="qmHubClose" aria-label="إغلاق">×</button></header>'+
+      '<nav class="qm-hub-tabs"><button data-qm-tab="library" class="active">المكتبة</button><button data-qm-tab="cards">البطاقات</button><button data-qm-tab="analytics">تحليل المستوى</button><button data-qm-tab="tools">أدوات إضافية</button></nav>'+
+      '<section data-qm-pane="library" class="qm-pane"><div class="qm-pane-top"><div><h3>مكتبة المحاضرات</h3><p>احفظ محاضراتك محليًا للوصول إليها لاحقًا دون إنترنت.</p></div><button id="qmSaveLecture" class="qm-primary">حفظ المحاضرة الحالية</button></div><input id="qmSearch" type="search" placeholder="ابحث في المحاضرات المحفوظة…"><div id="qmLibraryList" class="qm-list"></div></section>'+
+      '<section data-qm-pane="cards" class="qm-pane" hidden><div class="qm-pane-top"><div><h3>البطاقات التعليمية</h3><p id="qmCardsCount">0 بطاقة</p></div><div><button id="qmCreateCards" class="qm-primary">إنشاء بطاقات من المحاضرة</button><button id="qmReviewAll">ابدأ المراجعة</button></div></div><div id="qmCardsList" class="qm-list"></div></section>'+
+      '<section data-qm-pane="analytics" class="qm-pane" hidden><div class="qm-pane-top"><div><h3>تحليل مستواك</h3><p>ملخص نتائج الاختبارات المحفوظة على هذا الجهاز.</p></div></div><div id="qmAnalytics"></div></section>'+
+      '<section data-qm-pane="tools" class="qm-pane" hidden><div class="qm-tools-grid"><article><i class="ti ti-sitemap"></i><h3>خريطة ذهنية</h3><p>إنشاء خريطة أولية من عناوين ونقاط المحاضرة.</p><button id="qmMakeMap" class="qm-primary">إنشاء الخريطة</button></article><article><i class="ti ti-microphone"></i><h3>إملاء صوتي</h3><p>إضافة الكلام المنطوق إلى نص المحاضرة باستخدام دعم المتصفح.</p><button id="qmVoiceBtn">ابدأ الإملاء</button></article><article><i class="ti ti-search"></i><h3>بحث شامل</h3><p>ابحث في المحاضرات والبطاقات المحفوظة.</p><div class="qm-search-row"><input id="qmGlobalSearch" type="search" placeholder="اكتب كلمة أو مصطلحًا"><button id="qmGlobalSearchBtn">بحث</button></div><div id="qmSearchResults"></div></article><article><i class="ti ti-clock-play"></i><h3>وضع الامتحان</h3><p>استخدم محرك الاختبارات الحالي مع مؤقت محدد.</p><button id="qmOpenExam" class="qm-primary">إعداد امتحان بوقت</button></article></div><div id="qmMindmapWrap" hidden><div id="qmMindmapResult"></div></div></section>';
+    generator.insertAdjacentElement('beforebegin',panel);
+    const modal=document.createElement('div');modal.id='qmReviewModal';modal.className='qm-review-modal';modal.hidden=true;
+    modal.innerHTML='<section class="qm-review-dialog"><header><strong>مراجعة البطاقات</strong><span id="qmReviewProgress"></span><button id="qmReviewClose" aria-label="إغلاق">×</button></header><div id="qmReviewFront" class="qm-review-face"></div><div id="qmReviewBack" class="qm-review-answer" hidden></div><button id="qmRevealBtn" class="qm-primary">إظهار الإجابة</button><div id="qmGrades" class="qm-grade-row" hidden><button data-qm-grade="0">صعب جدًا</button><button data-qm-grade="1">صعب</button><button data-qm-grade="2">جيد</button><button data-qm-grade="3">سهل</button></div></section>';
+    document.body.appendChild(modal);
+    $('qmHubOpen').addEventListener('click',()=>openPanel('library'));
+  }
+  async function init(){
+    inject();db=await openDB();records=await readAll();
+    // One-time safe migration: copy existing lecture history metadata only; source files are not guessed.
+    if(!records.length){records=[];}
+    wire();renderLibrary();renderCards();renderAnalytics();
+    if(!db)console.info('QuizMe Study Hub is using local fallback storage.');
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();

@@ -729,6 +729,29 @@
     }
     body { font-family:var(--font-primary); background:var(--cream-bg); letter-spacing:-.012em; }
     body.dark-mode { --ui-bg:#11151b; --ui-surface:rgba(31,38,48,.78); --ui-surface-strong:#202731; --ui-line:rgba(226,232,240,.10); --ui-shadow:0 18px 44px rgba(0,0,0,.22); }
+    /* Ensure the dark palette wins over later design-refresh surface declarations. */
+    body.dark-mode {
+      color-scheme: dark;
+      background: var(--cream-bg) !important;
+      color: var(--text) !important;
+    }
+    body.dark-mode .card-panel,
+    body.dark-mode .widget-card,
+    body.dark-mode .stats-card,
+    body.dark-mode .tool-card {
+      background: var(--cream-card) !important;
+      color: var(--text) !important;
+      border-color: var(--border) !important;
+    }
+    body.dark-mode input,
+    body.dark-mode textarea,
+    body.dark-mode select {
+      background-color: var(--input-bg);
+      color: var(--text);
+      border-color: var(--border);
+      color-scheme: dark;
+    }
+
     button,input,select,textarea { font-family:var(--font-secondary); }
     .header { background:#20242b; border-bottom:1px solid rgba(255,255,255,.12); box-shadow:0 12px 30px rgba(15,23,42,.12); }
     .sticky-top-toolbar { background:rgba(32,36,43,.88); -webkit-backdrop-filter:blur(18px) saturate(145%); backdrop-filter:blur(18px) saturate(145%); border-bottom:1px solid rgba(255,255,255,.10); }
@@ -5134,25 +5157,18 @@
 
 <nav class="dock"><button type="button" onclick="startNewChatSession()"><i class="ti ti-plus"></i><span>جديد</span></button><button type="button" onclick="openChatHistoryModal()"><i class="ti ti-history"></i><span>السجل</span></button><button type="button" onclick="openGuideModal()"><i class="ti ti-book"></i><span>الدليل</span></button><button type="button" onclick="openSideDrawer()"><i class="ti ti-menu-2"></i><span>المزيد</span></button></nav>
 <script>
-(function(){
-  var toggle=window.toggleDarkMode, busy=false, root=document.documentElement;
-  if(!toggle||!document.startViewTransition||matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  window.toggleDarkMode=function(){
-    if(busy) return; busy=true;
-    var r=document.getElementById('darkModeSwitch').getBoundingClientRect();
-    var x=r.left+r.width/2, y=r.top+r.height/2;
-    var R=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
-    var toLight=document.body.classList.contains('dark-mode');
-    root.classList.add('switching'); root.classList.toggle('to-light',toLight);
-    var vt=document.startViewTransition(toggle);
-    vt.ready.then(function(){
-      var clip=['circle(0px at '+x+'px '+y+'px)','circle('+R+'px at '+x+'px '+y+'px)'];
-      if(toLight) clip.reverse();
-      root.animate({clipPath:clip},{duration:toLight?560:650,easing:'cubic-bezier(.4,0,.2,1)',fill:'both',
-        pseudoElement:toLight?'::view-transition-old(root)':'::view-transition-new(root)'});
-    }).catch(function(){});
-    vt.finished.finally(function(){busy=false;root.classList.remove('switching','to-light');});
-  };
+(function () {
+  // Keep the theme switch reliable on mobile browsers; use the core toggle directly.
+  var switchButton = document.getElementById('darkModeSwitch');
+  if (!switchButton) return;
+  switchButton.addEventListener('click', function (event) {
+    if (typeof window.toggleDarkMode !== 'function') {
+      event.preventDefault();
+      document.body.classList.toggle('dark-mode');
+      return;
+    }
+    // The inline handler already invokes toggleDarkMode; no extra transition wrapper.
+  }, { passive: true });
 })();
 </script>
 <script>

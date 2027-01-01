@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quizme-offline-v57';
+const CACHE_NAME = 'quizme-offline-v58';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const CORE_ASSETS = [
   './themes.html',
   './style.css',
   './ui-refresh.css',
+  './design-refresh.css',
   './ios.css',
   './themes/seasonal.css',
   './quizme-theme.js',

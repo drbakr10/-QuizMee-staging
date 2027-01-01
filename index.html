@@ -526,8 +526,23 @@
       pointer-events: auto !important;
       transform: translate3d(0,0,0) !important;
     }
-    .drawer-backdrop { pointer-events: none; }
-    .drawer-backdrop.open { pointer-events: auto; }
+    /* Keep the top toolbar clickable even when drawer state becomes stale. */
+    .drawer-backdrop {
+      pointer-events: none !important;
+      z-index: 10400 !important;
+    }
+    .drawer-backdrop.open { pointer-events: auto !important; }
+    .side-drawer { z-index: 10500 !important; }
+    .sticky-top-toolbar {
+      z-index: 11000 !important;
+      pointer-events: auto !important;
+    }
+    .sticky-top-toolbar button {
+      position: relative;
+      z-index: 1;
+      pointer-events: auto !important;
+      touch-action: manipulation;
+    }
     html, body { max-width: 100%; overflow-x: clip; }
 
 
@@ -5156,21 +5171,7 @@
 </script>
 
 <nav class="dock"><button type="button" onclick="startNewChatSession()"><i class="ti ti-plus"></i><span>جديد</span></button><button type="button" onclick="openChatHistoryModal()"><i class="ti ti-history"></i><span>السجل</span></button><button type="button" onclick="openGuideModal()"><i class="ti ti-book"></i><span>الدليل</span></button><button type="button" onclick="openSideDrawer()"><i class="ti ti-menu-2"></i><span>المزيد</span></button></nav>
-<script>
-(function () {
-  // Keep the theme switch reliable on mobile browsers; use the core toggle directly.
-  var switchButton = document.getElementById('darkModeSwitch');
-  if (!switchButton) return;
-  switchButton.addEventListener('click', function (event) {
-    if (typeof window.toggleDarkMode !== 'function') {
-      event.preventDefault();
-      document.body.classList.toggle('dark-mode');
-      return;
-    }
-    // The inline handler already invokes toggleDarkMode; no extra transition wrapper.
-  }, { passive: true });
-})();
-</script>
+
 <script>
 (function(){
   var d=document.getElementById('sideDrawer'), wide=matchMedia('(min-width:1024px)');

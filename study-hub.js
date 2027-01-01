@@ -67,6 +67,18 @@
     if(tab==='library')renderLibrary();if(tab==='cards')renderCards();if(tab==='analytics')renderAnalytics();
   }
   async function refresh(){records=await readAll();renderLibrary();}
+  async function requestStudyAI(systemPrompt,userPrompt){
+    if(typeof window.fetchProxyWithFallback!=='function')throw new Error('AI_ENGINE_UNAVAILABLE');
+    const response=await window.fetchProxyWithFallback({action:'chat',messages:[{role:'system',content:systemPrompt},{role:'user',content:userPrompt}]},35000);
+    const data=await response.json(),answer=data.reply||data.content||'';
+    if(!answer.trim())throw new Error('EMPTY_AI_RESPONSE');return answer;
+  }
+  function parseAIJson(raw){
+    const clean=String(raw||'').replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
+    const a=clean.indexOf('{'),b=clean.lastIndexOf('}'),c=clean.indexOf('['),d=clean.lastIndexOf(']');
+    const candidate=a>=0&&b>a&&(c<0||a<c)?clean.slice(a,b+1):c>=0&&d>c?clean.slice(c,d+1):clean;
+    return JSON.parse(candidate);
+  }
   function renderLibrary(){
     const host=$('qmLibraryList');if(!host)return;
     const q=($('qmSearch')?.value||'').trim().toLowerCase();
@@ -81,12 +93,24 @@
   }
   function renderAnalytics(){
     const data=(()=>{try{return JSON.parse(localStorage.getItem('quizme_data_v1')||'{"history":[]}');}catch(_){return {history:[]};}})();
-    const h=Array.isArray(data.history)?data.history:[], count=h.length, avg=count?Math.round(h.reduce((s,x)=>s+(Number(x.pct)||0),0)/count):0, best=count?Math.max(...h.map(x=>Number(x.pct)||0)):0;
-    const weak=h.filter(x=>(Number(x.pct)||0)<60).length;
+    const h=Array.isArray(data.history)?data.history:[],count=h.length,avg=count?Math.round(h.reduce((s,x)=>s+(Number(x.pct)||0),0)/count):0,best=count?Math.max(...h.map(x=>Number(x.pct)||0)):0,weak=h.filter(x=>(Number(x.pct)||0)<60).length;
     $('qmAnalytics').innerHTML='<div class="qm-metrics"><div><small>الاختبارات</small><b>'+count+'</b></div><div><small>متوسط الدرجات</small><b>'+avg+'%</b></div><div><small>أفضل نتيجة</small><b>'+best+'%</b></div><div><small>تحتاج مراجعة</small><b>'+weak+'</b></div></div>'+
-      '<div class="qm-chart-title">آخر نتائجك</div>'+(h.length?'<div class="qm-bars">'+h.slice(0,8).reverse().map(x=>'<div class="qm-bar-col"><b>'+Math.max(0,Math.min(100,Number(x.pct)||0))+'%</b><i style="height:'+Math.max(3,Math.min(100,Number(x.pct)||0))+'%"></i><small>'+esc(x.title||'اختبار').slice(0,16)+'</small></div>').join('')+'</div>':'<div class="qm-empty">ستظهر تحليلاتك بعد إكمال أول اختبار.</div>');
+      '<div class="qm-chart-title">آخر نتائجك</div>'+(h.length?'<div class="qm-bars">'+h.slice(0,8).reverse().map(x=>'<div class="qm-bar-col"><b>'+Math.max(0,Math.min(100,Number(x.pct)||0))+'%</b><i style="height:'+Math.max(3,Math.min(100,Number(x.pct)||0))+'%"></i><small>'+esc(x.title||'اختبار').slice(0,16)+'</small></div>').join('')+'</div>':'<div class="qm-empty">ستظهر تحليلاتك بعد إكمال أول اختبار.</div>')+
+      '<div class="qm-ai-analysis"><button type="button" id="qmAiAnalyze" class="qm-primary" '+(count?'':'disabled')+'>حلّل تقدمي بالذكاء الاصطناعي</button><div id="qmAiAnalysisResult" aria-live="polite"></div><small>التحليل يعتمد على الدرجات والعناوين المحفوظة، ولا يدّعي تحديد أخطاء كل سؤال.</small></div>';
+    $('qmAiAnalyze')?.addEventListener('click',analyzeProgress);
   }
-  async function saveCurrentLecture(){
+  async function analyzeProgress(){
+    const data=(()=>{try{return JSON.parse(localStorage.getItem('quizme_data_v1')||'{"history":[]}');}catch(_){return {history:[]};}})();
+    const history=Array.isArray(data.history)?data.history.slice(0,30):[],host=$('qmAiAnalysisResult'),btn=$('qmAiAnalyze');if(!history.length)return;
+    btn.disabled=true;btn.textContent='جاري تحليل النتائج…';host.textContent='الذكاء الاصطناعي يراجع نتائجك…';
+    try{
+      const result=await requestStudyAI('You are a supportive academic study coach. Analyze only the supplied quiz history. Do not infer subject-specific weaknesses from titles or scores alone. Return concise actionable guidance in Arabic, with strengths, trends, and a realistic next-study plan. Clearly state when data is insufficient to identify topic-level weaknesses.',JSON.stringify(history.map(x=>({title:x.title,score:x.score,total:x.total,percentage:x.pct,date:x.date}))));
+      host.textContent=result;
+    }catch(e){host.textContent=e.message==='RATE_LIMITED'?'وصلت لحد الاستخدام المؤقت. انتظر قليلًا ثم حاول مرة أخرى.':'تعذر تحليل النتائج بالذكاء الاصطناعي.';}
+    finally{btn.disabled=false;btn.textContent='حلّل تقدمي بالذكاء الاصطناعي';}
+  }
+
+    async function saveCurrentLecture(){
     const text=getLectureText();if(text.length<30){toast('أضف نص المحاضرة أولًا.');return;}
     const title=getLectureTitle(), existing=records.find(x=>x.type==='lecture'&&x.title===title);
     const item=existing||{id:id(),type:'lecture',createdAt:now()};
@@ -100,15 +124,25 @@
     closePanel();toast('تم تحميل المحاضرة في مساحة العمل.');
   }
   async function createCards(){
-    const text=getLectureText();if(text.length<80){toast('أضف نص المحاضرة أولًا.');return;}
-    const made=buildCards(text,getLectureTitle());
-    if(!made.length){toast('لم أستطع استخراج عبارات مناسبة. جرّب نصًا أطول أو أوضح.');return;}
-    const old=records.filter(x=>x.type==='card'&&x.title===getLectureTitle());
-    for(const c of old)await remove(c.id);
-    for(const c of made)await put(c);
-    await refresh();selectTab('cards');toast('تم إنشاء '+made.length+' بطاقة للمراجعة.');
+    const source=getLectureText();if(source.length<80){toast('أضف نص المحاضرة أولًا.');return;}
+    const title=getLectureTitle(),btn=$('qmCreateCards');btn.disabled=true;btn.textContent='الذكاء الاصطناعي ينشئ البطاقات…';
+    try{
+      const raw=await requestStudyAI(
+        'You are an expert university tutor. Create accurate flashcards using ONLY the supplied lecture. Return JSON only as {"cards":[{"front":"a clear question","back":"concise correct answer","source":"short supporting quote from lecture"}]}. Create 8 to 16 high-value cards covering distinct examinable concepts. Preserve technical terms and numbers. Never invent facts or duplicate questions. Write Arabic explanations while preserving scientific terms in their original language.',
+        'Lecture title: '+title+'\nLecture text:\n'+source.slice(0,18000)
+      );
+      const data=parseAIJson(raw),items=Array.isArray(data)?data:data.cards;
+      if(!Array.isArray(items))throw new Error('INVALID_CARDS');
+      const made=items.slice(0,24).map(x=>({id:id(),type:'card',title,front:String(x.front||'').trim(),back:String(x.back||'').trim(),source:String(x.source||'').trim(),stage:0,dueAt:now(),interval:0,ease:2.5,createdAt:now(),updatedAt:now(),lastGrade:null})).filter(x=>x.front&&x.back&&x.front.length<1200&&x.back.length<2400);
+      if(!made.length)throw new Error('INVALID_CARDS');
+      const old=records.filter(x=>x.type==='card'&&x.title===title);
+      for(const c of old)await remove(c.id);for(const c of made)await put(c);
+      await refresh();selectTab('cards');toast('أنشأ AI عدد '+made.length+' بطاقة من المحاضرة.');
+    }catch(e){toast(e.message==='RATE_LIMITED'?'وصلت لحد الاستخدام المؤقت. انتظر ثم أعد المحاولة.':'تعذر إنشاء البطاقات بالذكاء الاصطناعي. لم يتم استبدال البطاقات القديمة.');}
+    finally{btn.disabled=false;btn.textContent='إنشاء بطاقات بالـAI';}
   }
-  function startReview(key){
+
+    function startReview(key){
     const cards=records.filter(x=>x.type==='card'&&(key?x.id===key:(x.dueAt||0)<=now()));
     if(!cards.length){toast('لا توجد بطاقات مستحقة الآن.');return;}
     reviewQueue=cards;reviewIndex=0;showReviewCard();
@@ -130,17 +164,23 @@
     if(reviewIndex>=reviewQueue.length){$('qmReviewModal').hidden=true;await refresh();toast('انتهت جلسة المراجعة. أحسنت!');}
     else showReviewCard();
   }
-  function makeMindmap(){
-    const text=getLectureText();if(text.length<80){toast('أضف نص المحاضرة أولًا.');return;}
-    const title=getLectureTitle(), lines=text.split(/\n+/).map(x=>x.trim()).filter(x=>x.length>3);
-    let heads=lines.filter(x=>x.length<100&&(/^\d+[\s.)-]|^#{1,4}\s|:$/.test(x)||x===x.toUpperCase()));
-    if(heads.length<2)heads=sentences(text).filter(x=>x.length<125).slice(0,8);
-    heads=heads.slice(0,12);
-    const wrap=$('qmMindmapResult');
-    wrap.innerHTML='<div class="qm-map-root">'+esc(title)+'</div><div class="qm-map-branches">'+heads.map((head,i)=>'<div class="qm-map-branch"><b>'+esc(head.replace(/^#{1,4}\s*/,''))+'</b><small>'+esc((lines.find(x=>x!==head&&x.length>head.length&&x.length<240)||'راجع هذا المحور في نص المحاضرة.').slice(0,210))+'</small></div>').join('')+'</div><p class="qm-disclaimer">خريطة أولية مستخرجة محليًا من العناوين والجمل؛ راجعها قبل الاعتماد عليها لأن ترتيب المحاضرات يختلف.</p>';
-    $('qmMindmapWrap').hidden=false;
+  async function makeMindmap(){
+    const source=getLectureText();if(source.length<80){toast('أضف نص المحاضرة أولًا.');return;}
+    const title=getLectureTitle(),btn=$('qmMakeMap');btn.disabled=true;btn.textContent='جاري بناء الخريطة بالـAI…';
+    try{
+      const raw=await requestStudyAI(
+        'You are an academic knowledge-mapping assistant. Build a hierarchical concept map using ONLY the supplied lecture. Return JSON only: {"central":"main subject","branches":[{"title":"major topic","summary":"short explanation","children":["subtopic 1","subtopic 2"]}]}. Provide 5 to 10 meaningful branches, logical hierarchy, accurate relationships, no invented knowledge. Use Arabic descriptions and preserve scientific terminology.',
+        'Lecture title: '+title+'\nLecture text:\n'+source.slice(0,22000)
+      );
+      const data=parseAIJson(raw),branches=Array.isArray(data.branches)?data.branches:[];
+      if(!branches.length)throw new Error('INVALID_MAP');
+      $('qmMindmapResult').innerHTML='<div class="qm-map-root">'+esc(data.central||title)+'</div><div class="qm-map-branches">'+branches.slice(0,12).map(x=>'<article class="qm-map-branch"><b>'+esc(x.title||'محور')+'</b><small>'+esc(x.summary||'')+'</small>'+(Array.isArray(x.children)&&x.children.length?'<ul>'+x.children.slice(0,8).map(y=>'<li>'+esc(y)+'</li>').join('')+'</ul>':'')+'</article>').join('')+'</div><p class="qm-disclaimer">تم إنشاء الخريطة بالذكاء الاصطناعي اعتمادًا على نص المحاضرة؛ راجع التفاصيل قبل الاعتماد عليها.</p>';
+      $('qmMindmapWrap').hidden=false;toast('تم إنشاء الخريطة الذهنية بالذكاء الاصطناعي.');
+    }catch(e){toast(e.message==='RATE_LIMITED'?'وصلت لحد الاستخدام المؤقت. انتظر ثم أعد المحاولة.':'تعذر إنشاء الخريطة بالذكاء الاصطناعي.');}
+    finally{btn.disabled=false;btn.textContent='إنشاء الخريطة بالـAI';}
   }
-  function searchAll(){
+
+    function searchAll(){
     const q=($('qmGlobalSearch').value||'').trim().toLowerCase(), host=$('qmSearchResults');
     if(!q){host.innerHTML='<div class="qm-empty">اكتب كلمة للبحث.</div>';return;}
     const found=records.filter(x=>(x.title+' '+(x.text||'')+' '+(x.front||'')+' '+(x.back||'')).toLowerCase().includes(q));

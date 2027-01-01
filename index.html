@@ -4217,7 +4217,7 @@
         'a{color:inherit!important;text-decoration:none!important}' +
         '@media screen{body{background:#e5e7eb!important;padding:16px!important}.print-sheet{background:#fff;max-width:210mm;margin:0 auto;padding:14mm;box-shadow:0 2px 16px #0002}}' +
         '@media print{.print-sheet{padding:0!important;box-shadow:none!important}}' +
-        '</style></head><body><main class="print-sheet">' + content + '</main></body></html>');
+        '</style></head><body><main id="printableSummaryArea" class="print-sheet">' + content + '</main></body></html>');
       doc.close();
 
       var doPrint = function() {

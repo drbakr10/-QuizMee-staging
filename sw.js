@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quizme-offline-v70';
+const CACHE_NAME = 'quizme-offline-v71';
 const CORE_ASSETS = [
   './',
   './index.html',

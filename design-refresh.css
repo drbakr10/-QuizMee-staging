@@ -220,3 +220,100 @@ textarea{min-height:190px!important}
  .site-icon-box{width:60px!important;height:60px!important;min-width:60px!important;min-height:60px!important}
  .site-open-btn{padding:9px 10px!important}
 }
+
+
+/* Mobile repair: other-sites cards must never overlap their copy or action. */
+#otherSitesModal .sites-grid,
+.sites-modal .sites-grid,
+.sites-grid{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  align-items:stretch!important;
+  gap:14px!important;
+}
+#otherSitesModal .site-card,
+.sites-modal .site-card,
+.site-card{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  justify-content:flex-start!important;
+  flex-wrap:nowrap!important;
+  width:100%!important;
+  min-width:0!important;
+  gap:14px!important;
+  padding:16px!important;
+}
+.site-card-main{
+  display:grid!important;
+  grid-template-columns:64px minmax(0,1fr)!important;
+  align-items:center!important;
+  width:100%!important;
+  min-width:0!important;
+  gap:13px!important;
+}
+.site-card-main > div:last-child{
+  display:block!important;
+  min-width:0!important;
+  width:100%!important;
+  overflow-wrap:anywhere!important;
+  text-align:start!important;
+}
+.site-info-title{overflow-wrap:anywhere!important;line-height:1.45!important}
+.site-info-desc{
+  display:block!important;
+  min-width:0!important;
+  width:100%!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere!important;
+  word-break:normal!important;
+  line-height:1.7!important;
+}
+.site-icon-box{
+  width:64px!important;height:64px!important;
+  min-width:64px!important;min-height:64px!important;
+  flex:0 0 64px!important;
+}
+.site-open-btn{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:100%!important;
+  min-height:48px!important;
+  flex:0 0 auto!important;
+  white-space:nowrap!important;
+  margin:0!important;
+}
+#onlineAiChatBox{
+  min-height:560px!important;
+  padding:20px!important;
+}
+#onlineAiChatPanel{
+  width:100%!important;
+  min-width:0!important;
+}
+@media(max-width:760px){
+  #onlineAiChatBox{
+    min-height:64vh!important;
+    min-height:max(480px,64svh)!important;
+    padding:16px!important;
+  }
+  .site-card{padding:15px!important;gap:12px!important}
+  .site-card-main{grid-template-columns:60px minmax(0,1fr)!important;gap:12px!important}
+  .site-icon-box{
+    width:60px!important;height:60px!important;
+    min-width:60px!important;min-height:60px!important;
+    flex-basis:60px!important;
+  }
+  .site-open-btn{min-height:46px!important}
+}
+@media(max-width:380px){
+  #onlineAiChatBox{min-height:max(440px,62svh)!important}
+  .site-card{padding:12px!important}
+  .site-card-main{grid-template-columns:54px minmax(0,1fr)!important;gap:10px!important}
+  .site-icon-box{
+    width:54px!important;height:54px!important;
+    min-width:54px!important;min-height:54px!important;
+    flex-basis:54px!important;
+  }
+}

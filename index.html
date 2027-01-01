@@ -734,6 +734,11 @@
       @keyframes ui-rise { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
     }
     @media (max-width:640px) { .card-panel { padding:17px; border-radius:17px; } .header { padding-inline:16px; } }
+    /* Mobile: keep the seasonal label below the floating toolbar and reserve its space. */
+    @media (max-width:640px) {
+      #qm-season-badge { top: calc(78px + env(safe-area-inset-top)); }
+      .header { padding-top: calc(124px + env(safe-area-inset-top)); }
+    }
     @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms!important; transition-duration:.01ms!important; scroll-behavior:auto!important; } }
   </style>
 

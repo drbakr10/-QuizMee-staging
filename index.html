@@ -4333,38 +4333,7 @@
         'a{color:inherit!important;text-decoration:none!important}' +
         '@media screen{body{background:#e5e7eb!important;padding:16px!important}.print-sheet{background:#fff;max-width:210mm;margin:0 auto;padding:14mm;box-shadow:0 2px 16px #0002}}' +
         '@media print{.print-sheet{padding:0!important;box-shadow:none!important}}' +
-        '</style></head><body><main id="printableSummaryArea" class="print-sheet">' + content + '</main>
-<script>
-(function () {
-  const root = document.documentElement;
-  const toolbar = document.getElementById('stickyTopToolbar');
-  const badge = document.getElementById('qm-season-badge');
-  if (!toolbar) return;
-  let frame = 0;
-  function syncTopLanes() {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(function () {
-      const toolbarHeight = Math.ceil(toolbar.getBoundingClientRect().height || toolbar.offsetHeight || 56);
-      const badgeVisible = badge && badge.classList.contains('visible') && getComputedStyle(badge).display !== 'none';
-      const badgeHeight = badgeVisible ? Math.ceil(badge.getBoundingClientRect().height || badge.offsetHeight || 0) : 0;
-      root.style.setProperty('--qm-fixed-toolbar-height', toolbarHeight + 'px');
-      root.style.setProperty('--qm-season-badge-height', badgeHeight + 'px');
-    });
-  }
-  syncTopLanes();
-  if ('ResizeObserver' in window) {
-    const resizeObserver = new ResizeObserver(syncTopLanes);
-    resizeObserver.observe(toolbar);
-    if (badge) resizeObserver.observe(badge);
-  }
-  if (badge && 'MutationObserver' in window) {
-    new MutationObserver(syncTopLanes).observe(badge, { attributes: true, attributeFilter: ['class', 'style'] });
-  }
-  window.addEventListener('resize', syncTopLanes, { passive: true });
-  window.addEventListener('orientationchange', syncTopLanes, { passive: true });
-})();
-</script>
-</body></html>');
+        '</style></head><body><main id="printableSummaryArea" class="print-sheet">' + content + '</main></body></html>');
       doc.close();
 
       var doPrint = function() {

@@ -1177,6 +1177,21 @@
 <link rel="stylesheet" href="./ios.css">
   <link rel="stylesheet" href="./ui-refresh.css" />
 <style id="quizme-exam-splash-restore">
+  /* Emergency layout guard: splash must cover the entire mobile viewport. */
+  #splashScreen {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    max-width: none !important;
+    min-width: 100vw !important;
+    height: 100vh !important;
+    min-height: 100vh !important;
+    z-index: 2147483000 !important;
+    box-sizing: border-box !important;
+  }
+  @supports (height: 100dvh) {
+    #splashScreen { height: 100dvh !important; min-height: 100dvh !important; }
+  }
   #splashScreen {
     background: radial-gradient(circle at 50% 38%, #734a2b 0%, #5c3a21 48%, #362011 100%) !important;
     color: #f4f6f8 !important;
@@ -1404,6 +1419,28 @@
     <div class="splash-sub" data-i18n="splashSub">ذكاء اصطناعي أونلاين مباشرة</div>
     <div class="splash-loader" aria-hidden="true"><div class="splash-loader-fill"></div></div>
   </div>
+  <script>
+    // Independent splash failsafe: never leave the loading screen covering the app.
+    (function () {
+      var started = Date.now();
+      var finished = false;
+      function hideSplashSafely() {
+        if (finished) return;
+        var splash = document.getElementById('splashScreen');
+        if (!splash) return;
+        var wait = Math.max(0, 1700 - (Date.now() - started));
+        window.setTimeout(function () {
+          if (finished) return;
+          splash.classList.add('hide');
+          splash.setAttribute('aria-busy', 'false');
+          finished = true;
+        }, wait);
+      }
+      if (document.readyState === 'complete') hideSplashSafely();
+      else window.addEventListener('load', hideSplashSafely, { once: true });
+      window.setTimeout(hideSplashSafely, 12000);
+    })();
+  </script>
 
   <canvas id="celebrationCanvas"></canvas>
   <div id="celebrationToast" class="celebration-toast"><i class="ti ti-info-circle" id="celebrationToastIcon"></i> <span id="celebrationToastText"></span></div>

@@ -109,7 +109,7 @@
     await refresh();selectTab('cards');toast('تم إنشاء '+made.length+' بطاقة للمراجعة.');
   }
   function startReview(key){
-    const cards=records.filter(x=>x.type==='card'&&(!key||x.id===key)).filter(x=>(x.dueAt||0)<=now());
+    const cards=records.filter(x=>x.type==='card'&&(key?x.id===key:(x.dueAt||0)<=now()));
     if(!cards.length){toast('لا توجد بطاقات مستحقة الآن.');return;}
     reviewQueue=cards;reviewIndex=0;showReviewCard();
   }
@@ -144,7 +144,11 @@
     const q=($('qmGlobalSearch').value||'').trim().toLowerCase(), host=$('qmSearchResults');
     if(!q){host.innerHTML='<div class="qm-empty">اكتب كلمة للبحث.</div>';return;}
     const found=records.filter(x=>(x.title+' '+(x.text||'')+' '+(x.front||'')+' '+(x.back||'')).toLowerCase().includes(q));
-    host.innerHTML=found.length?found.slice(0,30).map(x=>'<button type="button" class="qm-search-result" data-open-lecture="'+x.id+'"><strong>'+esc(x.title)+'</strong><small>'+esc((x.text||x.front||x.back||'').slice(0,150))+'</small></button>').join(''):'<div class="qm-empty">لا توجد نتائج في مكتبتك المحفوظة.</div>';
+    const chats=(()=>{try{return JSON.parse(localStorage.getItem('quizme_chat_history_v1')||'[]');}catch(_){return [];}})();
+    const chatHits=chats.filter(s=>(s.title+' '+(s.messages||[]).map(m=>m.content||m.text||'').join(' ')).toLowerCase().includes(q));
+    host.innerHTML=(found.length?found.slice(0,30).map(x=>'<button type="button" class="qm-search-result" data-open-lecture="'+x.id+'"><strong>'+esc(x.title)+'</strong><small>'+esc((x.text||x.front||x.back||'').slice(0,150))+'</small></button>').join(''):'')+
+      chatHits.slice(0,20).map(s=>'<button type="button" class="qm-search-result" data-open-chat="'+esc(s.id)+'"><strong>محادثة: '+esc(s.title||'بدون عنوان')+'</strong><small>'+((s.messages||[]).length)+' رسالة</small></button>').join('')+
+      ((!found.length&&!chatHits.length)?'<div class="qm-empty">لا توجد نتائج في المحاضرات أو البطاقات أو المحادثات المحفوظة.</div>':'');
   }
   function startVoice(){
     const API=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -157,6 +161,7 @@
   function wire(){
     document.addEventListener('click',async e=>{
       const tab=e.target.closest('[data-qm-tab]');if(tab){selectTab(tab.dataset.qmTab);return;}
+      const chat=e.target.closest('[data-open-chat]');if(chat){if(typeof window.loadChatSession==='function')window.loadChatSession(chat.dataset.openChat);closePanel();return;}
       const open=e.target.closest('[data-open-lecture]');if(open){await loadLecture(open.dataset.openLecture);return;}
       const del=e.target.closest('[data-delete-item]');if(del){if(confirm('حذف هذا العنصر من المكتبة؟')){await remove(del.dataset.deleteItem);await refresh();}return;}
       const review=e.target.closest('[data-review-card]');if(review){startReview(review.dataset.reviewCard);return;}
@@ -176,7 +181,7 @@
     $('qmOpenExam')?.addEventListener('click',()=>{
       const settings=$('quizSettingsModal'), timer=$('examTimerSelect');
       if(!getLectureText()){toast('أضف المحاضرة أولًا لإنشاء امتحان.');return;}
-      if(settings&&typeof window.openQuizSettings==='function'){if(timer&&timer.value==='0')timer.value='30';window.openQuizSettings();}else toast('افتح إعداد الاختبار من زر إنشاء الاختبار.');
+      if(settings&&typeof window.openQuizSettings==='function'){if(timer&&timer.value==='0')timer.value='15';window.openQuizSettings();}else toast('افتح إعداد الاختبار من زر إنشاء الاختبار.');
     });
     $('qmSaveChat')?.addEventListener('click',()=>{
       const list=(()=>{try{return JSON.parse(localStorage.getItem('quizme_chat_history_v1')||'[]');}catch(_){return [];}})();

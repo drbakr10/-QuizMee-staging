@@ -166,3 +166,59 @@ input:focus,select:focus,textarea:focus{border-color:var(--qm-accent)!important;
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+
+
+/* Chat actions: continue sits immediately below Send; no empty status column. */
+.online-chat-input-row{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) auto!important;
+  align-items:stretch!important;
+  gap:10px!important;
+}
+.online-chat-input-row>input{
+  min-width:0!important;
+  width:100%!important;
+  align-self:stretch!important;
+}
+.online-chat-actions{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  justify-content:flex-start!important;
+  gap:8px!important;
+  min-width:112px!important;
+}
+.online-chat-actions>#sendOnlineChatBtn,
+.online-chat-actions #continueLectureBtn{
+  width:100%!important;
+  min-height:44px!important;
+  justify-content:center!important;
+  white-space:nowrap!important;
+}
+.online-chat-actions .continue-bar{
+  display:none;
+  width:100%!important;
+  box-sizing:border-box!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  color:inherit!important;
+  box-shadow:none!important;
+}
+.online-chat-actions .continue-bar.show{display:block!important}
+.online-chat-actions .continue-lecture-status{display:none!important}
+.online-chat-actions #continueLectureBtn{
+  background:var(--qm-accent-soft)!important;
+  color:var(--qm-accent-strong)!important;
+  border:1px solid var(--qm-line)!important;
+  font-size:.84rem!important;
+  padding:8px 10px!important;
+}
+@media(max-width:640px){
+  .online-chat-input-row{grid-template-columns:minmax(0,1fr) auto!important;gap:7px!important}
+  .online-chat-actions{min-width:94px!important;gap:6px!important}
+  .online-chat-actions>#sendOnlineChatBtn,
+  .online-chat-actions #continueLectureBtn{min-height:42px!important;padding:8px 9px!important;font-size:.8rem!important}
+}

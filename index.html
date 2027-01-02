@@ -1714,11 +1714,13 @@
         </div>
         <div class="online-chat-input-row">
           <input type="text" id="onlineAiChatInput" data-i18n-placeholder="chatInputPh" placeholder="اكتب سؤالك هنا..." data-i18n-aria-label="chatInputPh" aria-label="اكتب سؤالك هنا..." onkeydown="if(event.key==='Enter') sendOnlineChatMessage()" />
-          <button type="button" class="btn-nav primary" id="sendOnlineChatBtn" onclick="sendOnlineChatMessage()"><span data-i18n="send">إرسال</span> <i class="ti ti-send"></i></button>
-        </div>
-        <div class="continue-bar" id="continueLectureBar" role="status" aria-live="polite">
-          <span id="continueLectureStatus"></span>
-          <button type="button" class="btn-nav primary" id="continueLectureBtn" onclick="continueLectureExplanation()"><i class="ti ti-player-track-next"></i> <span data-i18n="continueExplain">كمّل الشرح</span></button>
+          <div class="online-chat-actions">
+            <button type="button" class="btn-nav primary" id="sendOnlineChatBtn" onclick="sendOnlineChatMessage()"><span data-i18n="send">إرسال</span> <i class="ti ti-send"></i></button>
+            <div class="continue-bar" id="continueLectureBar" role="group" aria-live="polite">
+              <span id="continueLectureStatus" class="continue-lecture-status"></span>
+              <button type="button" class="btn-nav primary" id="continueLectureBtn" onclick="continueLectureExplanation()"><i class="ti ti-player-track-next"></i> <span data-i18n="continueExplain">كمّل الشرح</span></button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
